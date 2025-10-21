@@ -1,14 +1,30 @@
 version: '3'
 services:
+  redis:
+    image: redis:latest
+    ports:
+      - "6379:6379"
+
+  grpcservice:
+    image: docker.io/lequocthinh12/mock_app_auth:7
+    ports:
+      - "50053:50053"
+
+  device_service:
+    image: docker.io/lequocthinh12/device-service-grpc-server:2
+    ports:
+      - "50054:81"
+
   apollo-router:
     container_name: apollo-router
-    image: ghcr.io/apollographql/router:v1.59.2
+    image: docker.io/lequocthinh12/apollo-router:v1.3.6
     volumes:
       - ./supergraph.graphql:/dist/schema/supergraph.graphql
       - ./router.yaml:/dist/config/router.yaml
     command: [ "--dev", "-c", "config/router.yaml", "-s", "schema/supergraph.graphql", "--log", "info" ]
     ports:
       - "4000:4000"
+
   products:
     container_name: products
     build: ./subgraphs/products
@@ -21,3 +37,6 @@ services:
   pandas:
     container_name: pandas
     build: ./subgraphs/pandas
+  channels:
+    container_name: channels
+    build: ./subgraphs/channels

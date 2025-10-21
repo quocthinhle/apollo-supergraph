@@ -1,0 +1,18 @@
+{
+  "name": "subgraph-channels",
+  "version": "1.0.0",
+  "description": "Channels subgraph for the supergraph demo",
+  "main": "channel.js",
+  "scripts": {
+    "start": "node channel.js"
+  },
+  "dependencies": {
+    "@apollo/subgraph": "^2.7.3",
+    "apollo-server": "3.13.0",
+    "supergraph-demo-opentelemetry": "0.2.4",
+    "graphql": "16.10.0"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT"
+}

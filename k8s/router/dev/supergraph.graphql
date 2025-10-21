@@ -18,6 +18,11 @@ directive @join__type(graph: join__Graph!, key: join__FieldSet) repeatable on IN
 
 directive @tag(name: String!) repeatable on FIELD_DEFINITION | INTERFACE | OBJECT | UNION
 
+enum CacheControlScope {
+  PRIVATE
+  PUBLIC
+}
+
 type DeliveryEstimates {
   estimatedDelivery: String
   fastestDelivery: String
@@ -39,9 +44,9 @@ type Product
   delivery(zip: String): DeliveryEstimates @join__field(graph: INVENTORY, requires: "dimensions{size weight}")
   dimensions: ProductDimension @join__field(graph: PRODUCTS)
   id: ID! @join__field(graph: PRODUCTS) @tag(name: "hi-from-inventory") @tag(name: "hi-from-products")
-  package: String @join__field(graph: PRODUCTS)
+  package: String @join__field(graph: PRODUCTS) @tag(name: "hi-from-products")
   sku: String @join__field(graph: PRODUCTS) @tag(name: "hi-from-products")
-  variation: ProductVariation @join__field(graph: PRODUCTS)
+  variation: ProductVariation @join__field(graph: PRODUCTS) @tag(name: "hi-from-products")
 }
 
 type ProductDimension {
@@ -90,3 +95,4 @@ enum join__Graph {
   PRODUCTS @join__graph(name: "products" url: "http://products:4000/graphql")
   USERS @join__graph(name: "users" url: "http://users:4000/graphql")
 }
+

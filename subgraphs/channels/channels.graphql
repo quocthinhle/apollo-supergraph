@@ -1,0 +1,307 @@
+extend schema
+  @link(url: "https://specs.apollo.dev/federation/v2.5",
+  import: ["@key", "@shareable"])
+
+scalar Timestamp
+scalar Duration
+
+enum CacheControlScope {
+  PUBLIC
+  PRIVATE
+}
+directive @cacheControl(
+  maxAge: Int
+  scope: CacheControlScope
+  inheritMaxAge: Boolean
+) on FIELD_DEFINITION | OBJECT | INTERFACE | UNION
+
+
+extend type Query {
+  event(id: ID!): Event
+
+  similarEvents(
+    eventID: ID!
+    pageSize: Int = 10
+    cursor: String
+  ): EventPagination
+
+  """
+  Return events in a day, sorted by start time
+  """
+  dailyEvents(
+    year: Int!
+    month: Int!
+    day: Int!
+    pageSize: Int = 10
+    cursor: String
+  ): EventPagination!
+
+  channel(channelID: ID!, programmeID: ID): Channel
+  """
+  This channel is the default channel for the user who is has not login yet.
+  And the default is VTV1 with current time.
+  """
+  defaultChannel: Channel
+
+  programmesSchedule(
+    "The ID of the channel"
+    channelID: ID!
+    startTime: Timestamp!
+    stopTime: Timestamp!
+  ): [Programme!]!
+
+  "This query is deprecated, please use channelGroups instead"
+  channelCategories: [String!]!
+    @deprecated(reason: "Please use query channelGroups instead")
+
+  channelGroups: [ChannelGroup!]!
+
+  channels(
+    channelCategory: String
+      @deprecated(reason: "Please use channelGroupID instead")
+    """
+    if provided, only channels belong in this channel group will be returned
+    """
+    channelGroupID: ID
+    "The number of channel to return"
+    pageSize: Int = 10
+    programmeStartTime: Timestamp!
+    programmeStopTime: Timestamp!
+    cursor: String
+  ): ChannelPagination
+
+  favoriteChannels(
+    programmeStartTime: Timestamp!
+    programmeStopTime: Timestamp!
+    "The number of channel to return"
+    pageSize: Int = 10
+    cursor: String
+  ): ChannelPagination
+
+  mostPopularChannels(
+    "The number of channel to return"
+    pageSize: Int = 10
+    cursor: String
+  ): ChannelPagination
+}
+
+input WatchedChannel {
+  id: ID!
+  watchDuration: Duration!
+}
+
+type Mutation {
+  "The current user loves a channel"
+  loveChannels(channelIDs: [ID!]): Boolean
+
+  "The current user unloves a channel"
+  unloveChannels(channelIDs: [ID!]): Boolean
+
+  "Turn on/off notification of a programme for the current user"
+  setNotification(
+    "The ID of the programme"
+    programmeID: ID!
+    "The notification status"
+    on: Boolean!
+  ): Boolean
+
+  "This mutation is deprecated, please use endChannelWatchSession instead"
+  recordChannelWatchSession(id: ID!, watchDuration: Duration!): Boolean
+    @deprecated(reason: "use endChannelWatchSession instead")
+
+  "Call when a channel watch session ends"
+  endChannelWatchSession(id: ID!, watchDuration: Duration!): Boolean
+
+  "Send heartbeat for device watching a channel"
+  sendChannelHeartbeat(
+    id: ID!
+    deviceID: String
+      @deprecated(reason: "deviceID can now be extracted from headers")
+  ): Boolean
+
+  "The current user likes an event"
+  likeEvent(id: ID!): Boolean
+
+  "The current user unlikes an event"
+  unlikeEvent(id: ID!): Boolean
+}
+
+type EventPagination @shareable {
+  events: [Event]!
+  nextCursor: String
+}
+
+type ChannelPagination @shareable {
+  channels: [Channel]!
+  nextCursor: String
+}
+
+type ChannelGroup {
+  id: ID!
+  name: String!
+}
+
+type Channel @key(fields: "id") @cacheControl(maxAge: 21600, scope: PUBLIC) {
+  id: ID! 
+  title: String! @shareable
+  "channel number is the number on the smarttv remote control"
+  number: Int
+  logoURL(screenScale: ScreenScale = X1, clientType: ClientType!): String
+  @goField(forceResolver: true)
+  @shareable
+  isVip: Boolean!
+  programmes: [Programme]!
+  video: ChannelVideo!
+  canCatchUp: Boolean
+  canStartOver: Boolean
+  isFavorite: Boolean
+  "Live view count"
+  liveViewCount: Int
+  liveImageURL(screenScale: ScreenScale = X1, imageName: ImageName!): String
+    @goField(forceResolver: true)
+  errorCode: DataErrorCode
+  studioProfile: StudioProfile!
+  labels: [ContentLabel!]
+}
+
+type Programme @key(fields: "id") {
+  id: ID!
+  startTime: Timestamp!
+  stopTime: Timestamp!
+  title: String!
+  notificationOn: Boolean
+  thumbnailURL(screenScale: ScreenScale = X1, clientType: ClientType!): String
+    @goField(forceResolver: true)
+  channel: Channel!
+}
+
+type Event @key(fields: "id") {
+  id: ID!
+  title: String!
+  imageUrl(screenScale: ScreenScale = X1, imageName: ImageName): String!
+    @goField(forceResolver: true)
+  startTimestamp: Timestamp!
+  duration: Duration!
+  catchUpDuration: Duration
+  reminderSet: Boolean @deprecated(reason: "Use isReminded instead")
+  liveChatEnabled: Boolean
+  likeCount: Int
+  isLiked: Boolean!
+  shareURL: String!
+  warningCriteria: [String!]
+  description: [RichTextBlock!]!
+  categories: [String!]!
+  studioProfile: StudioProfile!
+  channel: Channel!
+  errorCode: DataErrorCode
+  peakViewCount: Int
+  type: EventType!
+}
+
+type ChannelVideo {
+  "The URL to the live stream of the channel"
+  liveURL(clientType: ClientType!, protocolType: ProtocolType): String!
+    @goField(forceResolver: true)
+  """
+  The URL to the catch-up stream of the channel. The player can use this link
+  to catch up to a past programme, or start over the current programme using
+  startTime and stopTime query parameters.
+  """
+  catchUpURL(clientType: ClientType!, protocolType: ProtocolType): String!
+    @goField(forceResolver: true)
+  drmEnabled: Boolean!
+  loginRequired: Boolean!
+  drmLicenseToken: String
+}
+
+type StudioProfile @key(fields: "id") {
+  id: ID!
+}
+
+type RichTextBlock @shareable {
+  html: String!
+}
+
+enum DataErrorCode {
+  UNAVAILABLE
+}
+
+enum EventType {
+  TELEVISION
+  LIVE
+}
+
+enum ScreenScale {
+  X0_5
+  X1
+  X1_5
+  X2
+  X2_5
+  X3
+}
+
+enum ClientType {
+  ANDROID_MOBILE
+  IOS_MOBILE
+  SMART_TV @deprecated(reason: "Use ANDROID_TV, APPLE_TV, WEB_OS_TV instead")
+  WEBSITE
+  ANDROID_TV
+  APPLE_TV
+  WEB_OS_TV
+  TIZEN_OS
+}
+
+enum ProtocolType {
+  DASH
+  HLS
+}
+
+enum ImageName {
+  SPOTLIGHT
+  CAROUSEL_SPOTLIGHT
+  THUMBNAIL
+  POSTER
+  TOP_10_POSTER
+  POSTER_BIG
+  THUMBNAIL_BIG
+  FULL_WIDTH_THUMBNAIL
+  SHORT_POSTER
+  SEARCH_AUTO_COMPLETE_ITEM
+  NEWSFEED
+  PLAYLIST_THUMBNAIL
+  PLAYLIST_THUMBNAIL_SMALL
+  EPISODE_THUMBNAIL
+  PLAYER_SUGGESTION_THUMBNAIL
+  PLAYER_THUMBNAIL
+  POSTER_SUGGESTION
+  CHANNEL
+  STUDIO_PROFILE_BIG
+  STUDIO_PROFILE
+  STUDIO_PROFILE_SMALL
+  STUDIO_PROFILE_TINY
+  STUDIO_PROFILE_BANNER
+  SPOTLIGHT_BANNER_SMART_TV
+  SMART_TV_CAROUSEL_SPOTLIGHT
+  SMART_TV_THUMBNAIL
+  SMART_TV_STUDIO_PROFILE
+  SMART_TV_STUDIO_PROFILE_TINY
+  SMART_TV_STUDIO_PROFILE_SMALL
+  WEBSITE_POSTER
+  EVENT_CALENDAR
+}
+
+enum ContentLabel {
+  EXCLUSIVE
+  BROADCASTING
+  LIVE
+  VIP
+  NEW_EPISODE
+}
+
+directive @shareable on OBJECT | FIELD_DEFINITION
+
+directive @goField(
+  forceResolver: Boolean
+  name: String
+  omittable: Boolean
+) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION

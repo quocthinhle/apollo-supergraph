@@ -1,17 +1,30 @@
-directive @tag(name: String!) repeatable on FIELD_DEFINITION
+extend schema
+  @link(url: "https://specs.apollo.dev/federation/v2.5",
+        import: ["@key", "@external", "@requires", "@tag", "@shareable"])
+
+directive @cacheControl(
+  maxAge: Int
+  scope: CacheControlScope
+  inheritMaxAge: Boolean
+) on OBJECT | FIELD_DEFINITION | INTERFACE | UNION
+
+enum CacheControlScope {
+  PUBLIC
+  PRIVATE
+}
 
 extend type Product @key(fields: "id") {
   id: ID! @external @tag(name: "hi-from-inventory")
-  dimensions: ProductDimension @external
-  delivery(zip: String): DeliveryEstimates @requires(fields: "dimensions { size weight }")
+  dimensions: ProductDimension @external @cacheControl(maxAge: 3600, scope: PUBLIC)
+  delivery(zip: String): DeliveryEstimates @requires(fields: "dimensions { size weight }") @cacheControl(maxAge: 3600, scope: PUBLIC)
 }
 
-type ProductDimension {
+type ProductDimension @cacheControl(maxAge: 3600, scope: PUBLIC) @shareable {
   size: String
   weight: Float @tag(name: "hi-from-inventory-value-type-field")
 }
 
-type DeliveryEstimates {
+type DeliveryEstimates @cacheControl(maxAge: 3600, scope: PUBLIC) {
   estimatedDelivery: String
   fastestDelivery: String
 }

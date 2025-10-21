@@ -27,6 +27,7 @@ const typeDefs = gql(readFileSync('./products.graphql', { encoding: 'utf-8' }));
 const resolvers = {
     Query: {
         allProducts: (_, args, context) => {
+            console.log('Product subgraph allProducts');
             return products;
         },
         product: (_, args, context) => {
@@ -35,10 +36,12 @@ const resolvers = {
     },
     Product: {
         variation: (reference) => {
+            console.log('Product subgraph variation');
             if (reference.variation) return { id: reference.variation };
             return { id: products.find(p => p.id == reference.id).variation }
         },
         dimensions: () => {
+            console.log('Product subgraph dimensions');
             return { size: "1", weight: 1 }
         },
         createdBy: (reference) => {

@@ -28,6 +28,7 @@ const typeDefs = gql(readFileSync('./inventory.graphql', { encoding: 'utf-8' }))
 const resolvers = {
     Product: {
         delivery: (product, args, context) => {
+            console.log('Current resolved product', product);
             return delivery.find(p => p.id == product.id);
         }
     }

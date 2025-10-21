@@ -1,9 +1,12 @@
+extend schema
+  @link(url: "https://specs.apollo.dev/federation/v2.5")
+
 type Query {
   allPandas: [Panda]
   panda(name: ID!): Panda
 }
 
 type Panda {
-    name:ID!
-    favoriteFood: String
+  name:ID!
+  favoriteFood: String
 }

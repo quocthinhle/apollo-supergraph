@@ -1,3 +1,4 @@
+federation_version: 2
 subgraphs:
   inventory:
     routing_url: http://inventory:4000/graphql
@@ -15,3 +16,7 @@ subgraphs:
     routing_url: http://pandas:4000/graphql
     schema:
       file: ./subgraphs/pandas/pandas.graphql
+  channels:
+    routing_url: http://channels:4000/graphql
+    schema:
+      file: ./subgraphs/channels/channels.graphql

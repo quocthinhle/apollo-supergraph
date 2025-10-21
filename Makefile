@@ -1,6 +1,9 @@
 .PHONY: default
 default: demo
 
+local-up:
+	docker compose -f docker-compose.router.yml up -d --build --force-recreate
+
 .PHONY: ci
 ci: supergraph docker-build-force docker-up smoke docker-down
 

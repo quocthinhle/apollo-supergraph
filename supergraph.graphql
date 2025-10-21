@@ -1,92 +1,418 @@
 schema
-  @core(feature: "https://specs.apollo.dev/core/v0.2"),
-  @core(feature: "https://specs.apollo.dev/join/v0.1", for: EXECUTION),
-  @core(feature: "https://specs.apollo.dev/tag/v0.1")
+  @link(url: "https://specs.apollo.dev/link/v1.0")
+  @link(url: "https://specs.apollo.dev/join/v0.3", for: EXECUTION)
+  @link(url: "https://specs.apollo.dev/tag/v0.3")
 {
   query: Query
+  mutation: Mutation
 }
 
-directive @core(as: String, feature: String!, for: core__Purpose) repeatable on SCHEMA
+directive @join__enumValue(graph: join__Graph!) repeatable on ENUM_VALUE
 
-directive @join__field(graph: join__Graph, provides: join__FieldSet, requires: join__FieldSet) on FIELD_DEFINITION
+directive @join__field(graph: join__Graph, requires: join__FieldSet, provides: join__FieldSet, type: String, external: Boolean, override: String, usedOverridden: Boolean) repeatable on FIELD_DEFINITION | INPUT_FIELD_DEFINITION
 
 directive @join__graph(name: String!, url: String!) on ENUM_VALUE
 
-directive @join__owner(graph: join__Graph!) on INTERFACE | OBJECT
+directive @join__implements(graph: join__Graph!, interface: String!) repeatable on OBJECT | INTERFACE
 
-directive @join__type(graph: join__Graph!, key: join__FieldSet) repeatable on INTERFACE | OBJECT
+directive @join__type(graph: join__Graph!, key: join__FieldSet, extension: Boolean! = false, resolvable: Boolean! = true, isInterfaceObject: Boolean! = false) repeatable on OBJECT | INTERFACE | UNION | ENUM | INPUT_OBJECT | SCALAR
 
-directive @tag(name: String!) repeatable on FIELD_DEFINITION | INTERFACE | OBJECT | UNION
+directive @join__unionMember(graph: join__Graph!, member: String!) repeatable on UNION
 
-type DeliveryEstimates {
+directive @link(url: String, as: String, for: link__Purpose, import: [link__Import]) repeatable on SCHEMA
+
+directive @tag(name: String!) repeatable on FIELD_DEFINITION | OBJECT | INTERFACE | UNION | ARGUMENT_DEFINITION | SCALAR | ENUM | ENUM_VALUE | INPUT_OBJECT | INPUT_FIELD_DEFINITION | SCHEMA
+
+enum CacheControlScope
+  @join__type(graph: CHANNELS)
+  @join__type(graph: INVENTORY)
+  @join__type(graph: PRODUCTS)
+{
+  PUBLIC @join__enumValue(graph: CHANNELS) @join__enumValue(graph: INVENTORY) @join__enumValue(graph: PRODUCTS)
+  PRIVATE @join__enumValue(graph: CHANNELS) @join__enumValue(graph: INVENTORY) @join__enumValue(graph: PRODUCTS)
+}
+
+type Channel
+  @join__type(graph: CHANNELS, key: "id")
+{
+  id: ID!
+  title: String!
+
+  """channel number is the number on the smarttv remote control"""
+  number: Int
+  logoURL(screenScale: ScreenScale = X1, clientType: ClientType!): String
+  isVip: Boolean!
+  programmes: [Programme]!
+  video: ChannelVideo!
+  canCatchUp: Boolean
+  canStartOver: Boolean
+  isFavorite: Boolean
+
+  """Live view count"""
+  liveViewCount: Int
+  liveImageURL(screenScale: ScreenScale = X1, imageName: ImageName!): String
+  errorCode: DataErrorCode
+  studioProfile: StudioProfile!
+  labels: [ContentLabel!]
+}
+
+type ChannelGroup
+  @join__type(graph: CHANNELS)
+{
+  id: ID!
+  name: String!
+}
+
+type ChannelPagination
+  @join__type(graph: CHANNELS)
+{
+  channels: [Channel]!
+  nextCursor: String
+}
+
+type ChannelVideo
+  @join__type(graph: CHANNELS)
+{
+  """The URL to the live stream of the channel"""
+  liveURL(clientType: ClientType!, protocolType: ProtocolType): String!
+
+  """
+  The URL to the catch-up stream of the channel. The player can use this link
+  to catch up to a past programme, or start over the current programme using
+  startTime and stopTime query parameters.
+  """
+  catchUpURL(clientType: ClientType!, protocolType: ProtocolType): String!
+  drmEnabled: Boolean!
+  loginRequired: Boolean!
+  drmLicenseToken: String
+}
+
+enum ClientType
+  @join__type(graph: CHANNELS)
+{
+  ANDROID_MOBILE @join__enumValue(graph: CHANNELS)
+  IOS_MOBILE @join__enumValue(graph: CHANNELS)
+  SMART_TV @join__enumValue(graph: CHANNELS) @deprecated(reason: "Use ANDROID_TV, APPLE_TV, WEB_OS_TV instead")
+  WEBSITE @join__enumValue(graph: CHANNELS)
+  ANDROID_TV @join__enumValue(graph: CHANNELS)
+  APPLE_TV @join__enumValue(graph: CHANNELS)
+  WEB_OS_TV @join__enumValue(graph: CHANNELS)
+  TIZEN_OS @join__enumValue(graph: CHANNELS)
+}
+
+enum ContentLabel
+  @join__type(graph: CHANNELS)
+{
+  EXCLUSIVE @join__enumValue(graph: CHANNELS)
+  BROADCASTING @join__enumValue(graph: CHANNELS)
+  LIVE @join__enumValue(graph: CHANNELS)
+  VIP @join__enumValue(graph: CHANNELS)
+  NEW_EPISODE @join__enumValue(graph: CHANNELS)
+}
+
+enum DataErrorCode
+  @join__type(graph: CHANNELS)
+{
+  UNAVAILABLE @join__enumValue(graph: CHANNELS)
+}
+
+type DeliveryEstimates
+  @join__type(graph: INVENTORY)
+{
   estimatedDelivery: String
   fastestDelivery: String
 }
 
-type Panda {
-  favoriteFood: String
-  name: ID!
-}
+scalar Duration
+  @join__type(graph: CHANNELS)
 
-type Product
-  @join__owner(graph: PRODUCTS)
-  @join__type(graph: PRODUCTS, key: "id")
-  @join__type(graph: PRODUCTS, key: "sku package")
-  @join__type(graph: PRODUCTS, key: "sku variation{id}")
-  @join__type(graph: INVENTORY, key: "id")
+type Event
+  @join__type(graph: CHANNELS, key: "id")
 {
-  createdBy: User @join__field(graph: PRODUCTS, provides: "totalProductsCreated")
-  delivery(zip: String): DeliveryEstimates @join__field(graph: INVENTORY, requires: "dimensions{size weight}")
-  dimensions: ProductDimension @join__field(graph: PRODUCTS)
-  id: ID! @join__field(graph: PRODUCTS) @tag(name: "hi-from-inventory") @tag(name: "hi-from-products")
-  package: String @join__field(graph: PRODUCTS)
-  sku: String @join__field(graph: PRODUCTS) @tag(name: "hi-from-products")
-  variation: ProductVariation @join__field(graph: PRODUCTS)
-}
-
-type ProductDimension {
-  size: String
-  weight: Float @tag(name: "hi-from-inventory-value-type-field")
-}
-
-type ProductVariation {
   id: ID!
+  title: String!
+  imageUrl(screenScale: ScreenScale = X1, imageName: ImageName): String!
+  startTimestamp: Timestamp!
+  duration: Duration!
+  catchUpDuration: Duration
+  reminderSet: Boolean @deprecated(reason: "Use isReminded instead")
+  liveChatEnabled: Boolean
+  likeCount: Int
+  isLiked: Boolean!
+  shareURL: String!
+  warningCriteria: [String!]
+  description: [RichTextBlock!]!
+  categories: [String!]!
+  studioProfile: StudioProfile!
+  channel: Channel!
+  errorCode: DataErrorCode
+  peakViewCount: Int
+  type: EventType!
 }
 
-type Query {
-  allPandas: [Panda] @join__field(graph: PANDAS)
-  allProducts: [Product] @join__field(graph: PRODUCTS)
-  panda(name: ID!): Panda @join__field(graph: PANDAS)
-  product(id: ID!): Product @join__field(graph: PRODUCTS)
-}
-
-type User
-  @join__owner(graph: USERS)
-  @join__type(graph: USERS, key: "email")
-  @join__type(graph: PRODUCTS, key: "email")
+type EventPagination
+  @join__type(graph: CHANNELS)
 {
-  email: ID! @join__field(graph: USERS)
-  name: String @join__field(graph: USERS)
-  totalProductsCreated: Int @join__field(graph: USERS)
+  events: [Event]!
+  nextCursor: String
 }
 
-enum core__Purpose {
-  """
-  `EXECUTION` features provide metadata necessary to for operation execution.
-  """
-  EXECUTION
+enum EventType
+  @join__type(graph: CHANNELS)
+{
+  TELEVISION @join__enumValue(graph: CHANNELS)
+  LIVE @join__enumValue(graph: CHANNELS)
+}
 
-  """
-  `SECURITY` features provide metadata necessary to securely resolve fields.
-  """
-  SECURITY
+enum ImageName
+  @join__type(graph: CHANNELS)
+{
+  SPOTLIGHT @join__enumValue(graph: CHANNELS)
+  CAROUSEL_SPOTLIGHT @join__enumValue(graph: CHANNELS)
+  THUMBNAIL @join__enumValue(graph: CHANNELS)
+  POSTER @join__enumValue(graph: CHANNELS)
+  TOP_10_POSTER @join__enumValue(graph: CHANNELS)
+  POSTER_BIG @join__enumValue(graph: CHANNELS)
+  THUMBNAIL_BIG @join__enumValue(graph: CHANNELS)
+  FULL_WIDTH_THUMBNAIL @join__enumValue(graph: CHANNELS)
+  SHORT_POSTER @join__enumValue(graph: CHANNELS)
+  SEARCH_AUTO_COMPLETE_ITEM @join__enumValue(graph: CHANNELS)
+  NEWSFEED @join__enumValue(graph: CHANNELS)
+  PLAYLIST_THUMBNAIL @join__enumValue(graph: CHANNELS)
+  PLAYLIST_THUMBNAIL_SMALL @join__enumValue(graph: CHANNELS)
+  EPISODE_THUMBNAIL @join__enumValue(graph: CHANNELS)
+  PLAYER_SUGGESTION_THUMBNAIL @join__enumValue(graph: CHANNELS)
+  PLAYER_THUMBNAIL @join__enumValue(graph: CHANNELS)
+  POSTER_SUGGESTION @join__enumValue(graph: CHANNELS)
+  CHANNEL @join__enumValue(graph: CHANNELS)
+  STUDIO_PROFILE_BIG @join__enumValue(graph: CHANNELS)
+  STUDIO_PROFILE @join__enumValue(graph: CHANNELS)
+  STUDIO_PROFILE_SMALL @join__enumValue(graph: CHANNELS)
+  STUDIO_PROFILE_TINY @join__enumValue(graph: CHANNELS)
+  STUDIO_PROFILE_BANNER @join__enumValue(graph: CHANNELS)
+  SPOTLIGHT_BANNER_SMART_TV @join__enumValue(graph: CHANNELS)
+  SMART_TV_CAROUSEL_SPOTLIGHT @join__enumValue(graph: CHANNELS)
+  SMART_TV_THUMBNAIL @join__enumValue(graph: CHANNELS)
+  SMART_TV_STUDIO_PROFILE @join__enumValue(graph: CHANNELS)
+  SMART_TV_STUDIO_PROFILE_TINY @join__enumValue(graph: CHANNELS)
+  SMART_TV_STUDIO_PROFILE_SMALL @join__enumValue(graph: CHANNELS)
+  WEBSITE_POSTER @join__enumValue(graph: CHANNELS)
+  EVENT_CALENDAR @join__enumValue(graph: CHANNELS)
 }
 
 scalar join__FieldSet
 
 enum join__Graph {
-  INVENTORY @join__graph(name: "inventory" url: "http://inventory:4000/graphql")
-  PANDAS @join__graph(name: "pandas" url: "http://pandas:4000/graphql")
-  PRODUCTS @join__graph(name: "products" url: "http://products:4000/graphql")
-  USERS @join__graph(name: "users" url: "http://users:4000/graphql")
+  CHANNELS @join__graph(name: "channels", url: "http://channels:4000/graphql")
+  INVENTORY @join__graph(name: "inventory", url: "http://inventory:4000/graphql")
+  PANDAS @join__graph(name: "pandas", url: "http://pandas:4000/graphql")
+  PRODUCTS @join__graph(name: "products", url: "http://products:4000/graphql")
+  USERS @join__graph(name: "users", url: "http://users:4000/graphql")
+}
+
+scalar link__Import
+
+enum link__Purpose {
+  """
+  `SECURITY` features provide metadata necessary to securely resolve fields.
+  """
+  SECURITY
+
+  """
+  `EXECUTION` features provide metadata necessary for operation execution.
+  """
+  EXECUTION
+}
+
+type Mutation
+  @join__type(graph: CHANNELS)
+{
+  """The current user loves a channel"""
+  loveChannels(channelIDs: [ID!]): Boolean
+
+  """The current user unloves a channel"""
+  unloveChannels(channelIDs: [ID!]): Boolean
+
+  """Turn on/off notification of a programme for the current user"""
+  setNotification(
+    """The ID of the programme"""
+    programmeID: ID!
+
+    """The notification status"""
+    on: Boolean!
+  ): Boolean
+
+  """This mutation is deprecated, please use endChannelWatchSession instead"""
+  recordChannelWatchSession(id: ID!, watchDuration: Duration!): Boolean @deprecated(reason: "use endChannelWatchSession instead")
+
+  """Call when a channel watch session ends"""
+  endChannelWatchSession(id: ID!, watchDuration: Duration!): Boolean
+
+  """Send heartbeat for device watching a channel"""
+  sendChannelHeartbeat(id: ID!, deviceID: String @deprecated(reason: "deviceID can now be extracted from headers")): Boolean
+
+  """The current user likes an event"""
+  likeEvent(id: ID!): Boolean
+
+  """The current user unlikes an event"""
+  unlikeEvent(id: ID!): Boolean
+}
+
+type Panda
+  @join__type(graph: PANDAS)
+{
+  name: ID!
+  favoriteFood: String
+}
+
+type Product
+  @join__type(graph: INVENTORY, key: "id", extension: true)
+  @join__type(graph: PRODUCTS, key: "id")
+  @join__type(graph: PRODUCTS, key: "sku package")
+  @join__type(graph: PRODUCTS, key: "sku variation { id }")
+{
+  id: ID! @tag(name: "hi-from-inventory") @tag(name: "hi-from-products")
+  dimensions: ProductDimension @join__field(graph: INVENTORY, external: true) @join__field(graph: PRODUCTS)
+  delivery(zip: String): DeliveryEstimates @join__field(graph: INVENTORY, requires: "dimensions { size weight }")
+  sku: String @join__field(graph: PRODUCTS) @tag(name: "hi-from-products")
+  package: String @join__field(graph: PRODUCTS) @tag(name: "hi-from-products")
+  variation: ProductVariation @join__field(graph: PRODUCTS) @tag(name: "hi-from-products")
+  createdBy: User @join__field(graph: PRODUCTS, provides: "totalProductsCreated")
+}
+
+type ProductDimension
+  @join__type(graph: INVENTORY)
+  @join__type(graph: PRODUCTS)
+{
+  size: String
+  weight: Float @tag(name: "hi-from-inventory-value-type-field")
+}
+
+type ProductVariation
+  @join__type(graph: PRODUCTS)
+{
+  id: ID!
+}
+
+type Programme
+  @join__type(graph: CHANNELS, key: "id")
+{
+  id: ID!
+  startTime: Timestamp!
+  stopTime: Timestamp!
+  title: String!
+  notificationOn: Boolean
+  thumbnailURL(screenScale: ScreenScale = X1, clientType: ClientType!): String
+  channel: Channel!
+}
+
+enum ProtocolType
+  @join__type(graph: CHANNELS)
+{
+  DASH @join__enumValue(graph: CHANNELS)
+  HLS @join__enumValue(graph: CHANNELS)
+}
+
+type Query
+  @join__type(graph: CHANNELS)
+  @join__type(graph: INVENTORY)
+  @join__type(graph: PANDAS)
+  @join__type(graph: PRODUCTS)
+  @join__type(graph: USERS)
+{
+  event(id: ID!): Event @join__field(graph: CHANNELS)
+  similarEvents(eventID: ID!, pageSize: Int = 10, cursor: String): EventPagination @join__field(graph: CHANNELS)
+
+  """Return events in a day, sorted by start time"""
+  dailyEvents(year: Int!, month: Int!, day: Int!, pageSize: Int = 10, cursor: String): EventPagination! @join__field(graph: CHANNELS)
+  channel(channelID: ID!, programmeID: ID): Channel @join__field(graph: CHANNELS)
+
+  """
+  This channel is the default channel for the user who is has not login yet.
+  And the default is VTV1 with current time.
+  """
+  defaultChannel: Channel @join__field(graph: CHANNELS)
+  programmesSchedule(
+    """The ID of the channel"""
+    channelID: ID!
+    startTime: Timestamp!
+    stopTime: Timestamp!
+  ): [Programme!]! @join__field(graph: CHANNELS)
+
+  """This query is deprecated, please use channelGroups instead"""
+  channelCategories: [String!]! @join__field(graph: CHANNELS) @deprecated(reason: "Please use query channelGroups instead")
+  channelGroups: [ChannelGroup!]! @join__field(graph: CHANNELS)
+  channels(
+    channelCategory: String @deprecated(reason: "Please use channelGroupID instead")
+
+    """
+    if provided, only channels belong in this channel group will be returned
+    """
+    channelGroupID: ID
+
+    """The number of channel to return"""
+    pageSize: Int = 10
+    programmeStartTime: Timestamp!
+    programmeStopTime: Timestamp!
+    cursor: String
+  ): ChannelPagination @join__field(graph: CHANNELS)
+  favoriteChannels(
+    programmeStartTime: Timestamp!
+    programmeStopTime: Timestamp!
+
+    """The number of channel to return"""
+    pageSize: Int = 10
+    cursor: String
+  ): ChannelPagination @join__field(graph: CHANNELS)
+  mostPopularChannels(
+    """The number of channel to return"""
+    pageSize: Int = 10
+    cursor: String
+  ): ChannelPagination @join__field(graph: CHANNELS)
+  allPandas: [Panda] @join__field(graph: PANDAS)
+  panda(name: ID!): Panda @join__field(graph: PANDAS)
+  allProducts: [Product] @join__field(graph: PRODUCTS)
+  product(id: ID!): Product @join__field(graph: PRODUCTS)
+}
+
+type RichTextBlock
+  @join__type(graph: CHANNELS)
+{
+  html: String!
+}
+
+enum ScreenScale
+  @join__type(graph: CHANNELS)
+{
+  X0_5 @join__enumValue(graph: CHANNELS)
+  X1 @join__enumValue(graph: CHANNELS)
+  X1_5 @join__enumValue(graph: CHANNELS)
+  X2 @join__enumValue(graph: CHANNELS)
+  X2_5 @join__enumValue(graph: CHANNELS)
+  X3 @join__enumValue(graph: CHANNELS)
+}
+
+type StudioProfile
+  @join__type(graph: CHANNELS, key: "id")
+{
+  id: ID!
+}
+
+scalar Timestamp
+  @join__type(graph: CHANNELS)
+
+type User
+  @join__type(graph: PRODUCTS, key: "email", extension: true)
+  @join__type(graph: USERS, key: "email")
+{
+  email: ID!
+  totalProductsCreated: Int @join__field(graph: PRODUCTS, external: true) @join__field(graph: USERS)
+  name: String @join__field(graph: USERS)
+}
+
+input WatchedChannel
+  @join__type(graph: CHANNELS)
+{
+  id: ID!
+  watchDuration: Duration!
 }
